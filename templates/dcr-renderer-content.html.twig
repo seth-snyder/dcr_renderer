@@ -1,0 +1,22 @@
+{#
+/**
+ * @file
+ * Template for DCR Renderer content display.
+ *
+ * Available variables:
+ * - content: The processed content to display.
+ * - url: The original URL that was fetched.
+ * - processing_type: The processing type used.
+ * - error_message: Error message if fetching failed.
+ * - assets: Array of extracted assets (CSS, JS, etc.).
+ */
+#}
+{% if error_message %}
+  <div class="dcr-error" data-url="{{ url }}" data-processing="{{ processing_type }}">
+    {{ error_message }}
+  </div>
+{% else %}
+  <div class="dcr-content" data-url="{{ url }}" data-processing="{{ processing_type }}">
+    {{ content|raw }}
+  </div>
+{% endif %}

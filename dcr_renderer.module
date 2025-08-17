@@ -1,0 +1,196 @@
+<?php
+
+/**
+ * @file
+ * Contains dcr_renderer.module.
+ */
+
+use Drupal\Core\Routing\RouteMatchInterface;
+
+/**
+ * Implements hook_help().
+ */
+function dcr_renderer_help($route_name, RouteMatchInterface $route_match) {
+  switch ($route_name) {
+    case 'help.page.dcr_renderer':
+      $output = '';
+      $output .= '<h3>' . t('About') . '</h3>';
+      $output .= '<p>' . t('The DCR Renderer module provides a Twig extension and SDC for rendering content from Drupal Content Repository URLs with various processing options.') . '</p>';
+      $output .= '<h3>' . t('Uses') . '</h3>';
+      $output .= '<dl>';
+      $output .= '<dt>' . t('Twig Extension') . '</dt>';
+      $output .= '<dd>' . t('Use {{ dcr_get_contents(url, options) }} in any Twig template to fetch and render remote content.') . '</dd>';
+      $output .= '<dt>' . t('SDC Component') . '</dt>';
+      $output .= '<dd>' . t('Use the dcr-render SDC component to render content with proper asset handling.') . '</dd>';
+      $output .= '</dl>';
+      return $output;
+
+    default:
+  }
+}
+
+/**
+ * Get allowed HTML tags for DCR content.
+ *
+ * @return array
+ *   Array of allowed HTML tags.
+ */
+function dcr_renderer_get_allowed_tags() {
+  return [
+    'a', 'abbr', 'address', 'area', 'article', 'aside', 'audio', 'b', 'base',
+    'bdi', 'bdo', 'blockquote', 'body', 'br', 'button', 'canvas', 'caption',
+    'cite', 'code', 'col', 'colgroup', 'data', 'datalist', 'dd', 'del',
+    'details', 'dfn', 'div', 'dl', 'dt', 'em', 'embed', 'fieldset',
+    'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5',
+    'h6', 'head', 'header', 'hr', 'html', 'i', 'iframe', 'img', 'input',
+    'ins', 'kbd', 'label', 'legend', 'li', 'link', 'main', 'map', 'mark',
+    'meta', 'meter', 'nav', 'noscript', 'object', 'ol', 'optgroup', 'option',
+    'output', 'p', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt',
+    'ruby', 's', 'samp', 'script', 'section', 'select', 'small', 'source',
+    'span', 'strong', 'style', 'sub', 'summary', 'sup', 'svg', 'table',
+    'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time',
+    'title', 'tr', 'track', 'u', 'ul', 'var', 'video', 'wbr',
+  ];
+}
+
+/**
+ * Process content for proxied rendering by fixing relative paths.
+ *
+ * @param string $content
+ *   The HTML content to process.
+ * @param string $base_url
+ *   The base URL to proxy relative paths to.
+ *
+ * @return string
+ *   The processed HTML content.
+ */
+function dcr_renderer_process_proxied_content($content, $base_url) {
+  // Ensure base URL doesn't end with slash.
+  $base_url = rtrim($base_url, '/');
+
+  // Replace relative src attributes (images, scripts, etc.).
+  $content = preg_replace('/src="(?!http|\/\/|data:)([^"]+)"/', 'src="' . $base_url . '/$1"', $content);
+
+  // Replace relative href attributes (stylesheets, links - but not anchors starting with #).
+  $content = preg_replace('/href="(?!http|\/\/|#|mailto:)([^"]+)"/', 'href="' . $base_url . '/$1"', $content);
+
+  // Also handle single quotes.
+  $content = preg_replace("/src='(?!http|\/\/|data:)([^']+)'/", "src='" . $base_url . "/$1'", $content);
+  $content = preg_replace("/href='(?!http|\/\/|#|mailto:)([^']+)'/", "href='" . $base_url . "/$1'", $content);
+
+  return $content;
+}
+
+/**
+ * Extract body content from full HTML documents.
+ *
+ * @param string $content
+ *   The HTML content to process.
+ *
+ * @return string
+ *   The body content or original content if no body tag found.
+ */
+function dcr_renderer_extract_body_content($content) {
+  // Check if this is a full HTML document with body tags.
+  if (preg_match('/<body[^>]*>(.*?)<\/body>/is', $content, $matches)) {
+    return $matches[1];
+  }
+
+  // If no body tag found, return original content.
+  return $content;
+}
+
+/**
+ * Extract CSS and JS assets from HTML head.
+ *
+ * @param string $content
+ *   The HTML content to process.
+ *
+ * @return array
+ *   Array containing extracted assets.
+ */
+function dcr_renderer_extract_head_assets($content) {
+  $assets = ['css' => [], 'js' => [], 'inline_css' => [], 'inline_js' => []];
+
+  // Extract CSS files.
+  if (preg_match_all('/<link[^>]+href=["\']([^"\']+\.css)["\'][^>]*>/i', $content, $css_matches)) {
+    foreach ($css_matches[1] as $css_url) {
+      $assets['css'][] = $css_url;
+    }
+  }
+
+  // Extract JS files.
+  if (preg_match_all('/<script[^>]+src=["\']([^"\']+\.js)["\'][^>]*><\/script>/i', $content, $js_matches)) {
+    foreach ($js_matches[1] as $js_url) {
+      $assets['js'][] = $js_url;
+    }
+  }
+
+  // Extract inline CSS.
+  if (preg_match_all('/<style[^>]*>(.*?)<\/style>/is', $content, $style_matches)) {
+    foreach ($style_matches[1] as $inline_css) {
+      $assets['inline_css'][] = trim($inline_css);
+    }
+  }
+
+  // Extract inline JS.
+  if (preg_match_all('/<script[^>]*>(.*?)<\/script>/is', $content, $script_matches)) {
+    foreach ($script_matches[0] as $index => $full_script) {
+      // Only process scripts without src attribute (inline scripts).
+      if (strpos($full_script, 'src=') === FALSE) {
+        $assets['inline_js'][] = trim($script_matches[1][$index]);
+      }
+    }
+  }
+
+  return $assets;
+}
+
+/**
+ * Process content with hardened security.
+ *
+ * @param string $content
+ *   The HTML content to process.
+ * @param string $base_url
+ *   The base URL to proxy relative paths to.
+ *
+ * @return array
+ *   Array containing processed content and extracted assets.
+ */
+function dcr_renderer_process_hardened_content($content, $base_url) {
+  // Apply proxied processing first (fixes paths).
+  $processed_content = dcr_renderer_process_proxied_content($content, $base_url);
+
+  $assets = [];
+
+  // Check if this is a full HTML document.
+  if (preg_match('/<html[^>]*>/i', $processed_content)) {
+    // Extract and preserve head assets BEFORE extracting body.
+    $assets = dcr_renderer_extract_head_assets($processed_content);
+
+    // Now extract body content.
+    $processed_content = dcr_renderer_extract_body_content($processed_content);
+  }
+
+  return [
+    'content' => $processed_content,
+    'assets' => $assets,
+  ];
+}
+
+/**
+ * Implements hook_theme().
+ */
+function dcr_renderer_theme($existing, $type, $theme, $path) {
+  return [
+    'dcr_renderer_content' => [
+      'variables' => [
+        'content' => NULL,
+        'url' => NULL,
+        'processing_type' => NULL,
+        'error_message' => NULL,
+        'assets' => [],
+      ],
+    ],
+  ];
+}

@@ -1,0 +1,7 @@
+dcr_renderer.admin_settings:
+  path: '/admin/config/content/dcr-renderer'
+  defaults:
+    _form: '\Drupal\dcr_renderer\Form\DcrRendererConfigForm'
+    _title: 'DCR Renderer Settings'
+  requirements:
+    _permission: 'administer site configuration'

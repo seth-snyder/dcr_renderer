@@ -1,0 +1,41 @@
+name: 'DCR Render'
+status: true
+group: 'DCR Renderer'
+description: 'Renders content from Drupal Content Repository URLs with processing options'
+props:
+  type: object
+  required:
+    - url
+  properties:
+    url:
+      type: string
+      title: 'Content URL'
+      description: 'The URL or local path to the content to render'
+      examples:
+        - 'https://example.com/repository/node/123'
+        - 'public://dcr-content/page.html'
+        - '/path/to/content.html'
+    processing_type:
+      type: string
+      title: 'Processing Type'
+      description: 'How to process the content'
+      enum:
+        - 'raw'
+        - 'proxied'
+        - 'hardened'
+        - 'full'
+      default: 'hardened'
+    error_fallback:
+      type: string
+      title: 'Error Fallback Content'
+      description: 'Content to display if fetching fails'
+      default: ''
+    cache_duration:
+      type: integer
+      title: 'Cache Duration (seconds)'
+      description: 'How long to cache the fetched content'
+      default: 300
+slots:
+  fallback:
+    title: 'Fallback Content'
+    description: 'Content to display if the URL cannot be fetched'

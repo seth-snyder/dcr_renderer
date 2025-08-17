@@ -1,0 +1,8 @@
+default_processing: 'hardened'
+timeout: 30
+user_agent: 'Drupal DCR Renderer Module'
+allowed_domains: ''
+default_cache_duration: 300
+cache_errors: false
+allow_local_files: true
+restrict_file_extensions: 'html,htm'

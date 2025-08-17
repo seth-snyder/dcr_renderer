@@ -1,0 +1,40 @@
+{#
+/**
+ * @file
+ * Template for the DCR Render SDC component.
+ *
+ * Available variables:
+ * - url: The URL or local path to fetch content from.
+ * - processing_type: The processing type (raw, proxied, hardened, full).
+ * - error_fallback: Fallback content to display on error.
+ * - cache_duration: Cache duration in seconds.
+ */
+#}
+{% set processing_type = processing_type|default('hardened') %}
+{% set cache_duration = cache_duration|default(300) %}
+
+<div class="dcr-render-component" data-url="{{ url }}" data-processing="{{ processing_type }}">
+  {% set dcr_content = dcr_get_contents_render_array(url, processing_type) %}
+  
+  {# Check if content was successfully fetched #}
+  {% if dcr_content['#markup'] starts with '<div class="dcr-error">' %}
+    {# Error occurred - show fallback content #}
+    {% if error_fallback %}
+      <div class="dcr-fallback-content">
+        {{ error_fallback|raw }}
+      </div>
+    {% elseif slots.fallback %}
+      <div class="dcr-fallback-content">
+        {{ slots.fallback }}
+      </div>
+    {% else %}
+      {# Show the error message #}
+      {{ dcr_content }}
+    {% endif %}
+  {% else %}
+    {# Content successfully fetched #}
+    <div class="dcr-content">
+      {{ dcr_content }}
+    </div>
+  {% endif %}
+</div>

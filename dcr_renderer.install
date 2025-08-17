@@ -1,0 +1,133 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the DCR Renderer module.
+ */
+
+use Drupal\Core\File\FileSystemInterface;
+
+/**
+ * Implements hook_install().
+ */
+function dcr_renderer_install() {
+  $file_system = \Drupal::service('file_system');
+  $public_path = $file_system->realpath('public://');
+
+  // Create a sample directory for local DCR content.
+  $dcr_content_dir = $public_path . '/dcr-content';
+  if (!is_dir($dcr_content_dir)) {
+    $file_system->mkdir($dcr_content_dir, 0755, TRUE);
+
+    // Create a sample HTML file.
+    $sample_content = '<!DOCTYPE html>
+<html>
+<head>
+  <title>Sample DCR Content</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .sample-content { border: 1px solid #ccc; padding: 15px; background: #f9f9f9; }
+  </style>
+</head>
+<body>
+  <div class="sample-content">
+    <h2>Sample DCR Content</h2>
+    <p>This is a sample HTML file that can be rendered using the DCR Renderer module.</p>
+    <p>You can use the following Twig code to render this content:</p>
+    <code>{{ dcr_get_contents("public://dcr-content/sample.html", "hardened") }}</code>
+  </div>
+</body>
+</html>';
+
+    file_put_contents($dcr_content_dir . '/sample.html', $sample_content);
+
+    // Create a README file.
+    $readme_content = "DCR Renderer Content Directory\n\n";
+    $readme_content .= "This directory is used by the DCR Renderer module for local content storage.\n\n";
+    $readme_content .= "Place HTML files here and reference them using:\n";
+    $readme_content .= "- public://dcr-content/filename.html\n";
+    $readme_content .= "- dcr-content/filename.html (relative path)\n\n";
+    $readme_content .= "Example usage:\n";
+    $readme_content .= '{{ dcr_get_contents("public://dcr-content/sample.html", "hardened") }}' . "\n";
+
+    file_put_contents($dcr_content_dir . '/README.txt', $readme_content);
+  }
+
+  \Drupal::messenger()->addMessage(t('DCR Renderer module installed. Sample content created in public://dcr-content/.'));
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function dcr_renderer_uninstall() {
+  // Remove configuration.
+  \Drupal::configFactory()->getEditable('dcr_renderer.settings')->delete();
+
+  \Drupal::messenger()->addMessage(t('DCR Renderer module uninstalled. Local content files remain in public://dcr-content/.'));
+}
+
+/**
+ * Implements hook_requirements().
+ */
+function dcr_renderer_requirements($phase) {
+  $requirements = [];
+
+  if ($phase == 'runtime') {
+    $config = \Drupal::config('dcr_renderer.settings');
+    
+    // Check if cURL is available for HTTP requests.
+    if (!function_exists('curl_init')) {
+      $requirements['dcr_renderer_curl'] = [
+        'title' => t('DCR Renderer cURL'),
+        'value' => t('Not available'),
+        'description' => t('DCR Renderer requires cURL for fetching remote content. HTTP requests may fail without it.'),
+        'severity' => REQUIREMENT_WARNING,
+      ];
+    }
+    else {
+      $requirements['dcr_renderer_curl'] = [
+        'title' => t('DCR Renderer cURL'),
+        'value' => t('Available'),
+        'severity' => REQUIREMENT_OK,
+      ];
+    }
+
+    // Check if local file access is enabled but directory doesn't exist.
+    if ($config->get('allow_local_files')) {
+      $file_system = \Drupal::service('file_system');
+      $public_path = $file_system->realpath('public://');
+      $dcr_content_dir = $public_path . '/dcr-content';
+      
+      if (!is_dir($dcr_content_dir)) {
+        $requirements['dcr_renderer_directory'] = [
+          'title' => t('DCR Renderer Content Directory'),
+          'value' => t('Missing'),
+          'description' => t('The dcr-content directory is missing from public files. Create it at @path to store local content files.', [
+            '@path' => 'public://dcr-content/',
+          ]),
+          'severity' => REQUIREMENT_INFO,
+        ];
+      }
+      else {
+        $requirements['dcr_renderer_directory'] = [
+          'title' => t('DCR Renderer Content Directory'),
+          'value' => t('Available'),
+          'severity' => REQUIREMENT_OK,
+        ];
+      }
+    }
+
+    // Check for potential security issues.
+    $allowed_domains = $config->get('allowed_domains');
+    if (empty($allowed_domains) && $config->get('allow_local_files')) {
+      $requirements['dcr_renderer_security'] = [
+        'title' => t('DCR Renderer Security'),
+        'value' => t('Review needed'),
+        'description' => t('No domain restrictions are configured and local file access is enabled. Consider restricting allowed domains or file extensions for better security.'),
+        'severity' => REQUIREMENT_INFO,
+      ];
+    }
+  }
+
+  return $requirements;
+}

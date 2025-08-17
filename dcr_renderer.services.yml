@@ -1,0 +1,6 @@
+services:
+  dcr_renderer.twig_extension:
+    class: Drupal\dcr_renderer\TwigExtension\DcrRendererTwigExtension
+    arguments: ['@logger.factory', '@config.factory']
+    tags:
+      - { name: twig.extension }

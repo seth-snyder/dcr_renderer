@@ -1,0 +1,36 @@
+dcr_renderer.settings:
+  type: config_object
+  label: 'DCR Renderer settings'
+  mapping:
+    default_processing:
+      type: string
+      label: 'Default Processing Type'
+      description: 'Default processing type when none is specified'
+    timeout:
+      type: integer
+      label: 'HTTP Timeout'
+      description: 'Timeout in seconds for HTTP requests'
+    user_agent:
+      type: string
+      label: 'User Agent'
+      description: 'User agent string for HTTP requests'
+    allowed_domains:
+      type: text
+      label: 'Allowed Domains'
+      description: 'List of allowed domains for remote fetching'
+    default_cache_duration:
+      type: integer
+      label: 'Default Cache Duration'
+      description: 'Default cache duration in seconds'
+    cache_errors:
+      type: boolean
+      label: 'Cache Errors'
+      description: 'Whether to cache error responses'
+    allow_local_files:
+      type: boolean
+      label: 'Allow Local Files'
+      description: 'Whether to allow local file access'
+    restrict_file_extensions:
+      type: string
+      label: 'Allowed File Extensions'
+      description: 'Comma-separated list of allowed file extensions'

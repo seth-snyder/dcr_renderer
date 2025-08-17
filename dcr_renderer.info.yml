@@ -1,0 +1,9 @@
+name: 'DCR Renderer'
+type: module
+description: 'Provides Twig extension and SDC for rendering content from Drupal Content Repository URLs with processing options.'
+core_version_requirement: ^11
+package: 'Custom'
+dependencies:
+  - drupal:node
+  - drupal:block
+configure: dcr_renderer.admin_settings
